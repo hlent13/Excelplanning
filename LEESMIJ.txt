@@ -1,0 +1,40 @@
+EXCELPLANNING WEBAPP - Seniorenbus Den Bosch
+
+Deze versie verwerkt de geselecteerde Excel-bestanden lokaal in de browser.
+Er is geen serververwerking en geen upload van de passagiersgegevens.
+De app gebruikt een lokaal meegeleverde kopie van JSZip en vraagt geen externe scripts op.
+
+INSTALLEREN EN DELEN
+1. Pak het ZIP-bestand uit.
+2. Publiceer ALLE bestanden samen in de hoofdmap van een HTTPS-website of in een submap, bijvoorbeeld /excelplanning/.
+   Geschikte statische hosting: GitHub Pages (let op: publieke code), Netlify of een eigen webserver.
+   Gebruik een afgeschermde of alleen voor betrokkenen gedeelde site indien gewenst.
+3. Open de HTTPS-link op iPhone/iPad in Safari. Gebruik Delen > Zet op beginscherm.
+   Op Android: open in Chrome en kies Toevoegen aan startscherm / App installeren.
+   Op Windows/Mac: open de link in de browser.
+4. Selecteer het chauffeursbestand (tabblad Chauffeurs) en het dagplanningbestand (tabblad Ritten).
+   Het dagplanningbestand moet 'voor DD-MM-JJJJ' in de bestandsnaam hebben.
+5. Download het gemaakte Voertuigplanning_DD-MM-JJJJ.xlsx.
+
+UITVOER
+- Per voertuig ochtend en middag, op voertuignummer gesorteerd.
+- Ochtend: starttijd voor 12:50; middag: starttijd vanaf 12:50.
+- Per dagdeel een A4 liggend; Excel schaalt indien nodig.
+- Chauffeur en bijrijder bovenaan, originele tijden in kolom B.
+- Lettergrootte 11, celranden en afwisselende kleurblokken bij identieke begin- en eindtijd.
+- Geen achtergrondkleur op losse ritten.
+- Bij ochtendritten die na 12:45 eindigen volgt een waarschuwing in de opmerkingen.
+
+DATUMCONTROLE
+Als de naam van het chauffeursbestand ook een datum DD-MM-JJJJ bevat, wordt die met de dagplanning vergeleken.
+Zonder datum in de naam van het chauffeursbestand kan de app die niet zelfstandig verifiëren.
+
+OPMERKINGEN
+De website moet eenmaal via HTTPS geladen worden. Daarna kan de app door service-worker caching doorgaans offline openen.
+Gebruik bij voorkeur .xlsx-bestanden met de bestaande structuur en genoemde tabbladen.
+Bewaar het outputbestand veilig: het bevat persoonsgegevens van passagiers.
+Dit is een werkende eerste webappversie. Test ook de afdruk op de eigen apparaten voordat u deze operationeel gebruikt.
+
+BRONNEN
+Visual in this file was generated with Microsoft Copilot.
+JSZip is een externe open-source bibliotheek onder de MIT-licentie (zie LICENSE_JSZIP.txt).
