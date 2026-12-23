@@ -21,7 +21,7 @@ const doc=parse(await get(path)), rows=[];for(const r of all(doc,'row')){let val
 const palette=['FFD9EAD3','FFDDEBF7','FFFFF2CC','FFE4DFEC'];
 function cell(col,row,text,style){return `<c r="${col}${row}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(text)}</t></is></c>`}
 function rowXml(r,values,style,height){return `<row r="${r}" ht="${height}" customHeight="1">${values.map((v,i)=>cell('ABCDEF'[i],r,v,style)).join('')}</row>`}
-function sheetXml(vehicle,part,day,selected,crews){let title=part==='O'?'OCHTEND':'MIDDAG';let pairs=[...new Set(selected.map(t=>t.driver+' / '+(crews.get(norm(t.driver))||'Bijrijder onbekend')))];let crewText=pairs.length===1?'Chauffeur / bijrijder: '+pairs[0]:pairs.length?'LET OP meerdere bemanningen: '+pairs.join('; '):'Geen ritten in dit dagdeel';
+function sheetXml(vehicle,part,day,selected,crews){let title=part==='O'?'OCHTEND':'MIDDAG';let pairs=[...new Set(selected.map(t=>t.driver+' / '+(crews.get(norm(t.driver),part)||'Bijrijder onbekend')))];let crewText=pairs.length===1?'Chauffeur / bijrijder: '+pairs[0]:pairs.length?'LET OP meerdere bemanningen: '+pairs.join('; '):'Geen ritten in dit dagdeel';
 let out='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:F'+Math.max(4,selected.length+4)+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="15" customWidth="1"/><col min="2" max="2" width="17" customWidth="1"/><col min="3" max="3" width="24" customWidth="1"/><col min="4" max="5" width="36" customWidth="1"/><col min="6" max="6" width="43" customWidth="1"/></cols><sheetData>';
 out+=rowXml(1,[`SENIORENBUS DEN BOSCH | ${vehicle} | ${title} | ${day}`],1,29)+rowXml(2,[crewText],2,30)+'<row r="3" ht="7" customHeight="1"/>'+rowXml(4,['Rittijd','Orig. tijd','Passagier','Ophaaladres','Afzetadres','Opmerkingen'],3,20);
 const counts=new Map();for(const t of selected){const k=t.start+'-'+t.end;counts.set(k,(counts.get(k)||0)+1)}let prev='',group=-1;
@@ -38,22 +38,40 @@ zip.file('xl/_rels/workbook.xml.rels','<?xml version="1.0"?><Relationships xmlns
 function fileDate(name){let m=name.match(/voor\s+(\d{2}-\d{2}-\d{4})/i);if(!m)throw Error('De dagplanningbestandsnaam moet "voor DD-MM-JJJJ" bevatten.');let d=m[1],p=d.split('-').map(Number),dt=new Date(Date.UTC(p[2],p[1]-1,p[0]));if(dt.getUTCDate()!==p[0]||dt.getUTCMonth()!==p[1]-1||dt.getUTCFullYear()!==p[2])throw Error('Ongeldige planningsdatum.');return d}
 function crewDate(name){return name.match(/(\d{2}-\d{2}-\d{4})/)?.[1]||null}
 async function generate(){let a=crew.files[0],b=rides.files[0];if(!a||!b)return;go.disabled=true;$('result').style.display='none';status('Bestanden worden verwerkt…');try{let day=fileDate(b.name),other=crewDate(a.name);if(!other)throw Error('Datumcontrole niet mogelijk: zet de datum DD-MM-JJJJ in de bestandsnaam van het chauffeursbestand.');if(other!==day)throw Error(`FOUT: de datums zijn niet gelijk. Chauffeursbestand: ${other}; dagplanningbestand: ${day}. Kies twee bestanden van dezelfde dag.`);let [c,r]=await Promise.all([readXlsx(a,'Chauffeurs'),readXlsx(b,'Ritten')]);const aliases={
- vehicle:['voertuig','voertuignummer','voertuig nr','bus','busnummer','auto','wagen','wagen nr'],
- driver:['chauffeur','chauffeursnaam','naam chauffeur','bestuurder'],
- companion:['bijrijder','bijrijdersnaam','naam bijrijder','begeleider','ritbegeleider'],
- start:['begintijd','begin tijd','starttijd','start tijd','rit begintijd','rit start','rit van','van tijd','ophalen','ophaaltijd','ophaal tijd','rit ophaaltijd'],
- end:['eindtijd','eind tijd','stoptijd','stop tijd','rit eindtijd','rit einde','rit tot','tot tijd','afzettijd','afzet tijd','rit afzettijd'],
- originalStart:['org ophaaltijd','org. ophaaltijd','originele ophaaltijd','oorspronkelijke ophaaltijd','org begin','originele begintijd','oorspronkelijke begintijd'],
- originalEnd:['org afzettijd','org. afzettijd','originele afzettijd','oorspronkelijke afzettijd','org eind','originele eindtijd','oorspronkelijke eindtijd'],
- pickup:['ophaaladres','ophaal adres','vertrekadres','adres ophalen','van adres','ophaal locatie'],
- dropoff:['afzetadres','afzet adres','bestemmingsadres','adres afzetten','naar adres','afzet locatie'],
- passenger:['passagier','passagiersnaam','naam passagier','reiziger','klant','naam klant','naam reiziger'],
- notes:['opmerkingen','opmerking','bijzonderheden','instructies','notities','toelichting','omschrijving']};
+ vehicle:['voertuig','voertuignummer','voertuig nr','bus','busnummer','auto','wagen','wagen nr','voertuig id','voertuigcode','voertuig naam','bus nr','bus id','auto nr','wagen nummer','kenteken','vervoermiddel','voertuig/bus'],
+ driver:['chauffeur','chauffeursnaam','naam chauffeur','bestuurder','chauffeur naam','naam bestuurder','naam vd chauffeur','naam van chauffeur','driver','driver name','chauffeur 1','dienstchauffeur'],
+ companion:['bijrijder','bijrijdersnaam','naam bijrijder','begeleider','ritbegeleider','bijrijder naam','naam begeleider','begeleiding','assistent','co chauffeur','meerijder','bijrijder 1'],
+ start:['begintijd','begin tijd','starttijd','start tijd','rit begintijd','rit start','rit van','van tijd','ophalen','ophaaltijd','ophaal tijd','rit ophaaltijd','rit starttijd','start rit','begin rit','rit van tijd','geplande ophaaltijd','planning ophaaltijd','ophaaltijd gepland','gepland ophalen','tijd ophalen','tijdstip ophalen','tijd van','van','tijd vertrek','vertrektijd'],
+ end:['eindtijd','eind tijd','stoptijd','stop tijd','rit eindtijd','rit einde','rit tot','tot tijd','afzettijd','afzet tijd','rit afzettijd','einde rit','rit einde tijd','rit tot tijd','geplande afzettijd','planning afzettijd','afzettijd gepland','gepland afzetten','tijd afzetten','tijdstip afzetten','tijd tot','tot','aankomsttijd','tijd aankomst'],
+ originalStart:['org ophaaltijd','org. ophaaltijd','originele ophaaltijd','oorspronkelijke ophaaltijd','org begin','originele begintijd','oorspronkelijke begintijd','org ophaal','org tijd ophalen','oorspr ophaaltijd','oorspronkelijk ophalen','origineel ophalen','originele tijd ophalen','oorspronkelijke tijd ophalen','aanvraag ophaaltijd','aangevraagde ophaaltijd','gewenste ophaaltijd','initiele ophaaltijd'],
+ originalEnd:['org afzettijd','org. afzettijd','originele afzettijd','oorspronkelijke afzettijd','org eind','originele eindtijd','oorspronkelijke eindtijd','org afzet','org tijd afzetten','oorspr afzettijd','oorspronkelijk afzetten','origineel afzetten','originele tijd afzetten','oorspronkelijke tijd afzetten','aanvraag afzettijd','aangevraagde afzettijd','gewenste afzettijd','initiele afzettijd'],
+ pickup:['ophaaladres','ophaal adres','vertrekadres','adres ophalen','van adres','ophaal locatie','ophaaladres passagier','adres vertrek','adres van','locatie ophalen','ophaalplaats','opstapadres','opstapplaats','vertrekpunt','pickup address','adres herkomst','herkomstadres'],
+ dropoff:['afzetadres','afzet adres','bestemmingsadres','adres afzetten','naar adres','afzet locatie','afzetadres passagier','adres bestemming','bestemming adres','adres naar','locatie afzetten','afzetplaats','uitstapadres','uitstapplaats','eindadres','dropoff address','adres bestemming rit'],
+ passenger:['passagier','passagiersnaam','naam passagier','reiziger','klant','naam klant','naam reiziger','passagier naam','naam passagiers','reizigersnaam','klantnaam','naam abonnee','abonnee','naam deelnemer','deelnemer','client','cliënt','persoon','vervoerde persoon'],
+ notes:['opmerkingen','opmerking','bijzonderheden','instructies','notities','toelichting','omschrijving','bijzonderheid','opm','opmerking rit','opmerkingen rit','rit opmerkingen','ritinfo','rit informatie','extra informatie','aanvullende informatie','mededeling','notitie','specificatie','hulpvraag','aandachtspunten']};
 function keyHeader(v){return String(v??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'')}
 function findColumns(rows,required,label){let best=null;for(let ri=0;ri<Math.min(15,rows.length);ri++){let row=rows[ri]||[],found={};for(const [field,names] of Object.entries(aliases)){const choices=names.map(keyHeader);let matches=[];row.forEach((value,i)=>{let h=keyHeader(value);if(h&&choices.includes(h))matches.push(i)});if(matches.length===1)found[field]=matches[0];else if(matches.length>1)found[field]=-1}let score=required.filter(k=>found[k]>=0).length;if(!best||score>best.score)best={ri,found,score}}let missing=required.filter(k=>best.found[k]===undefined),ambiguous=required.filter(k=>best.found[k]===-1);if(missing.length||ambiguous.length)throw Error(`Kolomkoppen in ${label} niet betrouwbaar herkend. Ontbrekend: ${missing.join(', ')||'geen'}. Dubbelzinnig: ${ambiguous.join(', ')||'geen'}. Controleer de kopteksten.`);return best}
-const cm=findColumns(c,['driver','companion'],'Chauffeurs');const rm=findColumns(r,['vehicle','driver','start','end','pickup','dropoff','passenger'],'Ritten');
+const cm=findColumns(c,['driver','companion','start','end'],'Chauffeurs');const rm=findColumns(r,['vehicle','driver','start','end','pickup','dropoff','passenger'],'Ritten');
 const value=(row,map,k)=>map.found[k]===undefined?'':String(row[map.found[k]]??'').trim();
-let crews=new Map();for(const row of c.slice(cm.ri+1)){let name=value(row,cm,'driver');if(name)crews.set(norm(name),value(row,cm,'companion'))}
+// Voertuig staat uitsluitend in Ritten. Koppel bijrijders op chauffeursnaam en diensttijd.
+let crewShifts=new Map();
+for(const row of c.slice(cm.ri+1)){
+  const name=value(row,cm,'driver'), companion=value(row,cm,'companion');
+  if(!name)continue;
+  const key=norm(name), begin=time(value(row,cm,'start')), einde=time(value(row,cm,'end'));
+  if(!crewShifts.has(key))crewShifts.set(key,[]);
+  crewShifts.get(key).push({companion,begin,einde});
+}
+function companionFor(driver,part){
+  const shifts=crewShifts.get(norm(driver))||[];
+  const relevant=shifts.filter(s=>part==='O'?(s.begin&&s.begin<'12:50'):(s.einde&&s.einde>'12:50'));
+  const unique=[...new Set(relevant.map(s=>s.companion).filter(Boolean))];
+  if(unique.length===1)return unique[0];
+  if(unique.length>1)throw Error('Meerdere bijrijders voor '+driver+' in hetzelfde dagdeel.');
+  if(shifts.length===1)return shifts[0].companion||'Bijrijder onbekend';
+  return 'Bijrijder onbekend';
+}
+let crews={get:(key,part)=>companionFor(key,part)};
 let trips=r.slice(rm.ri+1).filter(row=>value(row,rm,'vehicle')&&value(row,rm,'start')&&value(row,rm,'vehicle').toLowerCase()!=='n.v.t.').map(row=>({vehicle:value(row,rm,'vehicle'),driver:value(row,rm,'driver'),start:time(value(row,rm,'start')),end:time(value(row,rm,'end')),originalStart:time(value(row,rm,'originalStart')),originalEnd:time(value(row,rm,'originalEnd')),pickup:value(row,rm,'pickup'),dropoff:value(row,rm,'dropoff'),passenger:value(row,rm,'passenger'),notes:value(row,rm,'notes')})).filter(t=>t.start);
 if(!trips.length)throw Error('Geen ritten gevonden in tabblad Ritten.');let output=await createWorkbook(trips,crews,day);if(lastURL)URL.revokeObjectURL(lastURL);lastURL=URL.createObjectURL(output.blob);let name=`Voertuigplanning_${day}.xlsx`;$('download').href=lastURL;$('download').download=name;$('download').textContent='Download '+name;$('result').style.display='block';status(`Gereed: ${output.vehicles} voertuigen, ${output.sheets} dagdeelbladen.`)}catch(e){console.error(e);status(e.message||'Er is iets misgegaan.',true)}finally{go.disabled=false}}
 go.addEventListener('click',generate);
